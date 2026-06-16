@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VMS SecureGate - Interactive Prototype</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              300: '#7cc7fb',
+              400: '#38aaf7',
+              500: '#0e8fe3',
+              600: '#0270c0',
+              700: '#03599b',
+              800: '#074c80',
+              900: '#0c406b',
+              950: '#082947',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- React CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <!-- Babel compiler to parse JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Recharts Dependencies (React must be loaded first) -->
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.js"></script>
+  <script src="https://unpkg.com/recharts/umd/Recharts.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Print styling rules */
+    @media print {
+      body {
+        visibility: hidden;
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      /* Hide everything except the print pass container */
+      .print-area,
+      .print-area * {
+        visibility: visible;
+      }
+
+      .print-area {
+        position: absolute !important;
+        left: 50% !important;
+        top: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 85.6mm !important;
+        height: 54mm !important;
+        border: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+        box-sizing: border-box !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      @page {
+        size: 85.6mm 54mm;
+        margin: 0 !important;
+      }
+    }
+
+    .print-preview-container {
+      width: 85.6mm;
+      height: 54mm;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+  
+  <div id="root"></div>
+
+  <!-- React App Code -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+    
+    // Safely extract Recharts with a check in case the script loading is delayed
+    const RechartsLib = window.Recharts || {};
+    const { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } = RechartsLib;
+
+    // --- Inline Icon Component for zero dependencies ---
+    const Icon = ({ name, size = 18, className = "" }) => {
+      const paths = {
+        dashboard: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4zM14 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4z" />,
+        entry: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />,
+        exit: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />,
+        history: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />,
+        settings: (
+          <g>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </g>
+        ),
+        power: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />,
+        user: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />,
+        shield: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
+        alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
+        check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />,
+        camera: (
+          <g>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </g>
+        ),
+        refresh: (
+          <g>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 4.79M9 11h.01M15 11h.01" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h5" />
+          </g>
+        ),
+        upload: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />,
+        search: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />,
+        download: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
+        printer: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />,
+        phone: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />,
+        building: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />,
+        tag: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h.01M6 20l6.5-6.5A2.5 2.5 0 0012 10a2.5 2.5 0 00-3.5 0L2 16.5M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3" />,
+        calendar: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+      };
+
+      return (
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          fill="none" 
+          viewBox="0 0 24 24" 
+          stroke="currentColor" 
+          className={`w-${size} h-${size} ${className}`}
+          style={{ width: `${size}px`, height: `${size}px` }}
+        >
+          {paths[name] || <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01" />}
+        </svg>
+      );
+    };
+
+    // --- QR Code Generator API Helper ---
+    const getQRImageUrl = (data) => {
+      return `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(data)}`;
+    };
+
+    // --- Seed Default Logs (if localStorage is empty) ---
+    const seedMockData = () => {
+      if (!localStorage.getItem('vms_demo_visitors')) {
+        const sampleData = [
+          {
+            timestamp: new Date(Date.now() - 3600000 * 26).toISOString(), // Yesterday
+            tokenNo: "T001",
+            visitorName: "Alice Miller",
+            address: "Microsoft",
+            mobile: "9876543210",
+            purpose: "Meeting",
+            hostName: "Mr. Smith",
+            idType: "Corporate ID",
+            idNumber: "MS-4423",
+            photoUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150",
+            status: "Exited",
+            exitTime: new Date(Date.now() - 3600000 * 24).toISOString()
+          },
+          {
+            timestamp: new Date(Date.now() - 3600000 * 5).toISOString(), // Today 5 hrs ago
+            tokenNo: "T002",
+            visitorName: "Robert Downey",
+            address: "Marvel Labs",
+            mobile: "9988776655",
+            purpose: "Audit/Inspection",
+            hostName: "Dr. Bruce",
+            idType: "Passport",
+            idNumber: "US-99221",
+            photoUrl: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150",
+            status: "Inside",
+            exitTime: ""
+          },
+          {
+            timestamp: new Date(Date.now() - 3600000 * 2).toISOString(), // Today 2 hrs ago
+            tokenNo: "T003",
+            visitorName: "Jessica Alba",
+            address: "The Honest Co",
+            mobile: "9123456780",
+            purpose: "Vendor Inquiry",
+            hostName: "Mr. Smith",
+            idType: "Driver's License",
+            idNumber: "CA-DL11002",
+            photoUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150",
+            status: "Inside",
+            exitTime: ""
+          }
+        ];
+        localStorage.setItem('vms_demo_visitors', JSON.stringify(sampleData));
+      }
+    };
+
+    // --- Standalone Printable Pass Component ---
+    const PrintablePass = ({ visitor, preview = false }) => {
+      if (!visitor) return null;
+
+      const entryDate = new Date(visitor.timestamp);
+      const formattedDate = entryDate.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+      const formattedTime = entryDate.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+
+      const qrData = JSON.stringify({
+        token: visitor.tokenNo,
+        visitor: visitor.visitorName,
+        host: visitor.hostName,
+        time: visitor.timestamp
+      });
+
+      const qrImage = getQRImageUrl(qrData);
+
+      return (
+        <div 
+          className={`${
+            preview 
+              ? 'print-preview-container border border-slate-300 rounded-xl shadow-lg bg-white overflow-hidden p-3 relative flex flex-col justify-between select-none' 
+              : 'print-area border border-slate-400 bg-white overflow-hidden p-3 relative flex flex-col justify-between'
+          }`}
+          style={{
+            width: '85.6mm',
+            height: '54mm',
+            boxSizing: 'border-box'
+          }}
+        >
+          {/* Header */}
+          <div className="flex justify-between items-center border-b border-brand-100 pb-1 h-[30px]">
+            <div className="flex items-center gap-1">
+              <div className="bg-brand-600 text-white p-0.5 rounded text-[8px] font-black leading-none">
+                SG
+              </div>
+              <div>
+                <h2 className="text-[10px] font-black tracking-wide text-slate-800 leading-none">SECUREGATE</h2>
+                <span className="text-[6px] font-bold text-slate-400 leading-none">VISITOR PASS</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-0.5 text-brand-600">
+              <Icon name="shield" size={10} />
+              <span className="text-[6px] font-black uppercase tracking-wider">SECURE ENTRY</span>
+            </div>
+          </div>
+
+          {/* Main layout */}
+          <div className="flex flex-1 py-1 gap-2 overflow-hidden items-center">
+            {/* Left Photo */}
+            <div className="flex flex-col items-center justify-between h-full w-[52px] shrink-0">
+              <div className="w-[48px] h-[48px] rounded-lg overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+                <img src={visitor.photoUrl} alt="Visitor" className="w-full h-full object-cover" />
+              </div>
+              <div className="text-center w-full">
+                <span className="text-[5px] font-extrabold text-slate-400 uppercase tracking-widest leading-none block">TOKEN NO</span>
+                <span className="text-[11px] font-black text-brand-600 leading-none tracking-tight block mt-0.5">{visitor.tokenNo}</span>
+              </div>
+            </div>
+
+            {/* Center Info */}
+            <div className="flex-1 flex flex-col justify-between h-full min-w-0">
+              <div className="space-y-0.5">
+                <div>
+                  <span className="text-[5px] font-bold text-slate-400 block uppercase leading-none">VISITOR</span>
+                  <p className="text-[9px] font-bold text-slate-800 truncate leading-tight uppercase">{visitor.visitorName}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-0.5">
+                  <div>
+                    <span className="text-[5px] font-bold text-slate-400 block uppercase leading-none">HOST</span>
+                    <p className="text-[7px] font-semibold text-slate-700 truncate leading-tight">{visitor.hostName}</p>
+                  </div>
+                  <div>
+                    <span className="text-[5px] font-bold text-slate-400 block uppercase leading-none">PURPOSE</span>
+                    <p className="text-[7px] font-semibold text-slate-700 truncate leading-tight">{visitor.purpose}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 border-t border-slate-100 pt-0.5 text-slate-500">
+                <Icon name="calendar" size={8} />
+                <span className="text-[5px] font-bold leading-none truncate">
+                  {formattedDate} | {formattedTime}
+                </span>
+              </div>
+            </div>
+
+            {/* Right QR */}
+            <div className="flex flex-col items-center justify-center h-full w-[44px] shrink-0 border-l border-slate-100 pl-1">
+              <div className="bg-white p-0.5 border border-slate-200 rounded shrink-0">
+                <img src={qrImage} alt="QR Code" className="w-[32px] h-[32px]" />
+              </div>
+              <span className="text-[5px] font-bold text-slate-400 mt-0.5 uppercase tracking-wider block leading-none">SCAN EXIT</span>
+            </div>
+          </div>
+
+          {/* Footer Bar */}
+          <div className="flex justify-between items-center bg-brand-5 border-t border-brand-100 px-2 py-0.5 rounded -mx-3 -mb-3 h-[14px]">
+            <div className="flex items-center gap-1">
+              <div className="w-1 h-1 rounded-full bg-emerald-500"></div>
+              <span className="text-[5px] font-bold text-brand-800 tracking-wider">STATUS: ACTIVE ENTRY</span>
+            </div>
+            <span className="text-[5px] font-medium text-slate-400">Powered by SecureGate</span>
+          </div>
+        </div>
+      );
+    };
+
+    // --- Live Webcam Simulation Component ---
+    const WebcamCapture = ({ onCapture, savedImage }) => {
+      const videoRef = useRef(null);
+      const canvasRef = useRef(null);
+      const [stream, setStream] = useState(null);
+      const [cameraActive, setCameraActive] = useState(false);
+      const [imgSrc, setImgSrc] = useState(savedImage || null);
+      const [uploadMode, setUploadMode] = useState(false);
+      const [hasError, setHasError] = useState(false);
+
+      useEffect(() => {
+        setImgSrc(savedImage);
+      }, [savedImage]);
+
+      const startCamera = async () => {
+        setHasError(false);
+        setUploadMode(false);
+        try {
+          const mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 320, height: 240 }
+          });
+          videoRef.current.srcObject = mediaStream;
+          setStream(mediaStream);
+          setCameraActive(true);
+        } catch (err) {
+          console.warn("Webcam access failed:", err);
+          setHasError(true);
+          setUploadMode(true); // Fallback to upload
+        }
+      };
+
+      const stopCamera = () => {
+        if (stream) {
+          stream.getTracks().forEach(track => track.stop());
+          setStream(null);
+        }
+        setCameraActive(false);
+      };
+
+      const capture = () => {
+        if (videoRef.current && canvasRef.current) {
+          const canvas = canvasRef.current;
+          const context = canvas.getContext('2d');
+          context.drawImage(videoRef.current, 0, 0, 320, 240);
+          const dataUrl = canvas.toDataURL('image/jpeg');
+          setImgSrc(dataUrl);
+          onCapture(dataUrl);
+          stopCamera();
+        }
+      };
+
+      const handleRetake = () => {
+        setImgSrc(null);
+        onCapture(null);
+        startCamera();
+      };
+
+      const handleFileUpload = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            setImgSrc(reader.result);
+            onCapture(reader.result);
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+
+      // Cleanup camera on unmount
+      useEffect(() => {
+        return () => {
+          if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+          }
+        };
+      }, [stream]);
+
+      return (
+        <div className="w-full flex flex-col items-center border border-slate-200 rounded-2xl bg-slate-50/50 p-4">
+          <canvas ref={canvasRef} width={320} height={240} className="hidden" />
+
+          {imgSrc ? (
+            <div className="relative w-full max-w-[260px] aspect-[4/3] rounded-xl overflow-hidden border-2 border-brand-500 shadow-md">
+              <img src={imgSrc} alt="Visitor Snapshot" className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-slate-900/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-200">
+                <button
+                  type="button"
+                  onClick={handleRetake}
+                  className="flex items-center gap-1 px-3 py-1.5 bg-white text-slate-800 rounded-lg font-bold shadow text-xs hover:bg-slate-100"
+                >
+                  <Icon name="refresh" size={12} />
+                  Retake Photo
+                </button>
+              </div>
+              <div className="absolute top-2 right-2 bg-emerald-500 text-white p-0.5 rounded-full shadow">
+                <Icon name="check" size={14} />
+              </div>
+            </div>
+          ) : cameraActive ? (
+            <div className="relative w-full max-w-[260px] aspect-[4/3] rounded-xl overflow-hidden border border-slate-300 bg-black shadow-inner">
+              <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+              <div className="absolute bottom-3 left-0 right-0 flex justify-center">
+                <button
+                  type="button"
+                  onClick={capture}
+                  className="flex items-center gap-1 px-4 py-2 bg-brand-600 text-white rounded-lg font-bold shadow hover:bg-brand-700 text-xs"
+                >
+                  <Icon name="camera" size={12} />
+                  Capture Snapshot
+                </button>
+              </div>
+            </div>
+          ) : uploadMode ? (
+            <div className="w-full max-w-[260px] aspect-[4/3] flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl bg-white p-4 text-center">
+              <Icon name="upload" size={28} className="text-slate-400 mb-2" />
+              <p className="text-xs font-bold text-slate-700 mb-1">Webcam Blocked/Unavailable</p>
+              <p className="text-[10px] text-slate-400 mb-3">Upload a visitor photo manually</p>
+              <label className="cursor-pointer px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-[10px] font-bold">
+                Browse Photo
+                <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+              </label>
+            </div>
+          ) : (
+            <div className="w-full max-w-[260px] aspect-[4/3] flex flex-col items-center justify-center border border-slate-200 rounded-xl bg-slate-100 p-4 text-center">
+              <Icon name="camera" size={32} className="text-slate-400 mb-2" />
+              <p className="text-[11px] text-slate-500 mb-3 font-medium">Visitor camera is offline</p>
+              <div className="flex flex-wrap gap-2 justify-center">
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="px-2.5 py-1.5 bg-brand-600 text-white font-bold rounded-lg text-[10px] shadow hover:bg-brand-700"
+                >
+                  Start Camera
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMode(true)}
+                  className="px-2.5 py-1.5 bg-slate-200 text-slate-700 font-bold rounded-lg text-[10px] hover:bg-slate-300"
+                >
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mockPhoto = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23bae0fd"/><circle cx="50" cy="40" r="18" fill="%230270c0"/><path d="M20 85c0-12 10-20 30-20s30 8 30 20z" fill="%230270c0"/></svg>`;
+                    setImgSrc(mockPhoto);
+                    onCapture(mockPhoto);
+                  }}
+                  className="px-2.5 py-1.5 bg-brand-100 text-brand-700 font-bold rounded-lg text-[10px] hover:bg-brand-200"
+                >
+                  Mock Photo
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-between items-center w-full max-w-[260px] mt-2">
+            {hasError && (
+              <span className="flex items-center gap-0.5 text-[9px] font-semibold text-amber-600">
+                <Icon name="alert" size={10} /> Camera access blocked.
+              </span>
+            )}
+            {!imgSrc && (cameraActive || uploadMode) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraActive) {
+                    stopCamera();
+                    setUploadMode(true);
+                  } else {
+                    startCamera();
+                  }
+                }}
+                className="text-[9px] text-brand-600 font-bold hover:underline ml-auto"
+              >
+                {uploadMode ? 'Try Camera' : 'Manual Upload'}
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    // --- Main Application Core Router ---
+    const MainApp = () => {
+      const [user, setUser] = useState(null);
+      const [activePage, setActivePage] = useState('dashboard');
+      const [visitors, setVisitors] = useState([]);
+      const [stats, setStats] = useState({
+        today: 0,
+        inside: 0,
+        exited: 0,
+        total: 0,
+        trends: [],
+        hosts: []
+      });
+
+      // Load session and visitors
+      useEffect(() => {
+        seedMockData();
+        const storedUser = localStorage.getItem('vms_demo_user');
+        if (storedUser) {
+          setUser(JSON.parse(storedUser));
+        }
+
+        refreshLogs();
+      }, []);
+
+      const refreshLogs = () => {
+        const storedLogs = JSON.parse(localStorage.getItem('vms_demo_visitors') || '[]');
+        setVisitors(storedLogs);
+        calculateStats(storedLogs);
+      };
+
+      const calculateStats = (logs) => {
+        const todayStr = new Date().toISOString().split('T')[0];
+        let today = 0, inside = 0, exited = 0;
+        const hostMap = {};
+        const trendMap = {};
+
+        logs.forEach(v => {
+          const entryDate = v.timestamp.split('T')[0];
+          if (entryDate === todayStr) today++;
+          if (v.status === 'Inside') inside++;
+          if (v.status === 'Exited') exited++;
+
+          // Hosts
+          hostMap[v.hostName] = (hostMap[v.hostName] || 0) + 1;
+
+          // Trends
+          const d = new Date(v.timestamp);
+          const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          if (!trendMap[label]) {
+            trendMap[label] = { date: label, count: 0 };
+          }
+          trendMap[label].count++;
+        });
+
+        const sortedHosts = Object.entries(hostMap)
+          .map(([name, visits]) => ({ name, visits }))
+          .sort((a, b) => b.visits - a.visits)
+          .slice(0, 5);
+
+        const sortedTrends = Object.values(trendMap).slice(-7);
+
+        setStats({
+          today,
+          inside,
+          exited,
+          total: logs.length,
+          trends: sortedTrends,
+          hosts: sortedHosts
+        });
+      };
+
+      const handleLogin = (username, role) => {
+        const userData = { username, role };
+        localStorage.setItem('vms_demo_user', JSON.stringify(userData));
+        setUser(userData);
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem('vms_demo_user');
+        setUser(null);
+      };
+
+      // --- LOGIN VIEW ---
+      if (!user) {
+        return (
+          <div className="flex min-h-screen bg-slate-50">
+            {/* Left Banner */}
+            <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-tr from-brand-950 via-brand-900 to-brand-800 text-white flex-col justify-between p-12 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-brand-500/10 rounded-full blur-3xl transform translate-x-1/3 -translate-y-1/3"></div>
+              <div className="flex items-center gap-3 relative z-10">
+                <div className="bg-brand-500 text-white p-2 rounded-xl font-bold text-xl leading-none shadow-lg">SG</div>
+                <div>
+                  <h1 className="font-extrabold text-lg tracking-wider">SECUREGATE</h1>
+                  <p className="text-xs text-brand-300 font-medium">Enterprise Security Ecosystem</p>
+                </div>
+              </div>
+              <div className="space-y-6 relative z-10 max-w-md">
+                <h2 className="text-4xl font-extrabold leading-tight">Streamlined reception & gate entry control.</h2>
+                <p className="text-brand-200/80 text-sm leading-relaxed">
+                  Welcome to the VMS Interactive Demo. Test visitor registrations, live webcam capture simulation, printable badges, and dashboard graphs completely offline.
+                </p>
+              </div>
+              <p className="text-xs text-brand-400/85 relative z-10">© 2026 SecureGate System. All rights reserved.</p>
+            </div>
+
+            {/* Login Form */}
+            <div className="w-full lg:w-1/2 flex items-center justify-center p-8 md:p-12">
+              <div className="w-full max-w-sm space-y-8">
+                <div className="text-center lg:text-left">
+                  <div className="lg:hidden flex justify-center mb-6">
+                    <div className="bg-brand-600 text-white p-3 rounded-2xl font-bold text-2xl leading-none">SG</div>
+                  </div>
+                  <h3 className="text-3xl font-extrabold text-slate-900 tracking-tight">Sign In</h3>
+                  <p className="text-slate-500 text-sm mt-2">Sign in using the mock credentials helper below.</p>
+                </div>
+
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = e.target.username.value;
+                  const role = name === 'admin' ? 'admin' : 'receptionist';
+                  handleLogin(name, role);
+                }} className="space-y-6">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Username</label>
+                    <input
+                      name="username"
+                      type="text"
+                      required
+                      defaultValue="receptionist"
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Password</label>
+                    <input
+                      type="password"
+                      required
+                      defaultValue="receptionist123"
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+                    />
+                  </div>
+                  <button type="submit" className="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg transition-all text-sm">
+                    Sign In
+                  </button>
+                </form>
+
+                <div className="border-t border-slate-200 pt-6">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center mb-3">Quick-Fill Testing Roles</p>
+                  <div className="flex justify-center gap-3">
+                    <button onClick={() => handleLogin('receptionist', 'receptionist')} className="px-3.5 py-2 bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 border border-slate-200 rounded-xl text-xs font-semibold">
+                      Receptionist Login
+                    </button>
+                    <button onClick={() => handleLogin('admin', 'admin')} className="px-3.5 py-2 bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 border border-slate-200 rounded-xl text-xs font-semibold">
+                      Admin Login
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // --- MAIN LAYOUT CORE WRAPPER ---
+      return (
+        <div className="flex h-screen bg-slate-50 overflow-hidden">
+          {/* Sidebar */}
+          <aside className="hidden md:flex flex-col w-64 bg-slate-900 text-white border-r border-slate-800">
+            <div className="flex items-center gap-3 px-6 h-16 bg-slate-950 border-b border-slate-800">
+              <div className="bg-brand-500 text-white p-2 rounded-lg font-bold text-lg leading-none">SG</div>
+              <div>
+                <h1 className="font-bold text-sm tracking-wide">SECUREGATE</h1>
+                <p className="text-[10px] text-slate-400 font-medium">Visitor Manager</p>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-b border-slate-800 bg-slate-900/50">
+              <div className="flex items-center gap-3">
+                <div className="bg-slate-800 p-2 rounded-full text-slate-300">
+                  <Icon name="user" size={18} />
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 font-medium capitalize">{user.username}</p>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-brand-400/10 text-brand-400 mt-0.5 capitalize">
+                    {user.role}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
+              {[
+                { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+                { id: 'entry', label: 'Visitor Entry', icon: 'entry' },
+                { id: 'exit', label: 'Visitor Exit', icon: 'exit' },
+                { id: 'history', label: 'Visitor History', icon: 'history' },
+                { id: 'settings', label: 'Settings', icon: 'settings' }
+              ].map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => setActivePage(item.id)}
+                  className={`flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                    activePage === item.id 
+                      ? 'bg-brand-600 text-white shadow-lg shadow-brand-900/30' 
+                      : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Icon name={item.icon} size={18} className={activePage === item.id ? 'text-white' : 'text-slate-400'} />
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="p-4 border-t border-slate-800">
+              <button onClick={handleLogout} className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-400 hover:bg-red-500/10 hover:text-red-400">
+                <Icon name="power" size={18} />
+                Sign Out
+              </button>
+            </div>
+          </aside>
+
+          {/* Main Panel Content */}
+          <main className="flex-1 overflow-y-auto p-6 md:p-8">
+            {/* Screen Page router */}
+            {activePage === 'dashboard' && <DashboardView stats={stats} />}
+            {activePage === 'entry' && <VisitorEntryView refreshLogs={refreshLogs} />}
+            {activePage === 'exit' && <VisitorExitView visitors={visitors} refreshLogs={refreshLogs} />}
+            {activePage === 'history' && <VisitorHistoryView visitors={visitors} />}
+            {activePage === 'settings' && <SettingsView />}
+          </main>
+        </div>
+      );
+    };
+
+    // --- VIEW: DASHBOARD ---
+    const DashboardView = ({ stats }) => {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Security Command</h2>
+            <p className="text-slate-500 text-sm mt-0.5">Real-time gate occupancies and visitor stats.</p>
+          </div>
+
+          {/* Grid Stats */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              { label: "Today's Visitors", val: stats.today, icon: "calendar", color: "text-blue-600 bg-blue-50" },
+              { label: "Active Inside", val: stats.inside, icon: "entry", color: "text-emerald-600 bg-emerald-50" },
+              { label: "Checked Out", val: stats.exited, icon: "exit", color: "text-slate-600 bg-slate-100" },
+              { label: "Total Registered", val: stats.total, icon: "user", color: "text-brand-600 bg-brand-50" }
+            ].map((card, i) => (
+              <div key={i} className="bg-white border border-slate-200/80 rounded-2xl p-5 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{card.label}</span>
+                  <h4 className="text-2xl font-black text-slate-900 mt-1">{card.val}</h4>
+                </div>
+                <div className={`p-2.5 rounded-xl ${card.color}`}>
+                  <Icon name={card.icon} size={20} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Charts Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Trends Area Chart */}
+            <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
+              <h3 className="font-bold text-slate-800 text-base mb-4">Visitor Frequency Trends</h3>
+              <div className="h-60 w-full">
+                {stats.trends.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={stats.trends} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0e8fe3" stopOpacity={0.2}/>
+                          <stop offset="95%" stopColor="#0e8fe3" stopOpacity={0.0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} />
+                      <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} allowDecimals={false} />
+                      <Tooltip />
+                      <Area type="monotone" dataKey="count" stroke="#0e8fe3" strokeWidth={2} fillOpacity={1} fill="url(#colorCount)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full flex items-center justify-center border border-dashed border-slate-200 rounded-xl">
+                    <p className="text-slate-400 text-xs">No analytics logged.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Leaderboard Card */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+              <div>
+                <h3 className="font-bold text-slate-800 text-base">Top Visited Hosts</h3>
+                <p className="text-xs text-slate-400 mb-6">Staff receiving high-frequency check-ins.</p>
+              </div>
+
+              <div className="flex-1 flex flex-col justify-center">
+                {stats.hosts.length > 0 ? (
+                  <div className="space-y-4">
+                    {stats.hosts.map((host, idx) => (
+                      <div key={idx} className="flex items-center gap-3">
+                        <div className="w-5 h-5 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center font-bold text-[10px]">
+                          {idx + 1}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">{host.name}</p>
+                          <div className="w-full bg-slate-100 rounded-full h-1 mt-1 overflow-hidden">
+                            <div className="bg-brand-500 h-1" style={{ width: `${(host.visits / stats.hosts[0].visits) * 100}%` }}></div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="text-xs font-black text-slate-800">{host.visits}</span>
+                          <span className="text-[8px] text-slate-400 block font-medium">visits</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-32 flex items-center justify-center border border-dashed border-slate-200 rounded-xl">
+                    <p className="text-slate-400 text-xs">No data.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // --- VIEW: VISITOR ENTRY FORM ---
+    const VisitorEntryView = ({ refreshLogs }) => {
+      const [formData, setFormData] = useState({
+        visitorName: '',
+        address: '',
+        mobile: '',
+        purpose: 'Meeting',
+        hostName: '',
+        idType: 'Aadhaar Card',
+        idNumber: ''
+      });
+      const [photo, setPhoto] = useState(null);
+      const [errors, setErrors] = useState({});
+      const [registered, setRegistered] = useState(null);
+      const [showModal, setShowModal] = useState(false);
+
+      const validate = () => {
+        const errs = {};
+        if (!formData.visitorName.trim()) errs.visitorName = 'Visitor name is required';
+        if (!formData.address.trim()) errs.address = 'Organization/Address is required';
+        if (!/^\d{10}$/.test(formData.mobile.trim())) errs.mobile = 'Mobile must be 10 digits';
+        if (!formData.hostName.trim()) errs.hostName = 'Host name is required';
+        if (!formData.idNumber.trim()) errs.idNumber = 'ID number is required';
+        if (!photo) errs.photo = 'Visitor photograph is required';
+
+        setErrors(errs);
+        return Object.keys(errs).length === 0;
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!validate()) return;
+
+        // Generate Token
+        const existing = JSON.parse(localStorage.getItem('vms_demo_visitors') || '[]');
+        const tokenNo = 'T' + String(existing.length + 1).padStart(3, '0');
+
+        const newRecord = {
+          ...formData,
+          tokenNo,
+          photoUrl: photo, // base64
+          timestamp: new Date().toISOString(),
+          status: 'Inside',
+          exitTime: ''
+        };
+
+        existing.push(newRecord);
+        localStorage.setItem('vms_demo_visitors', JSON.stringify(existing));
+        
+        setRegistered(newRecord);
+        setShowModal(true);
+        
+        // Reset form
+        setFormData({
+          visitorName: '',
+          address: '',
+          mobile: '',
+          purpose: 'Meeting',
+          hostName: '',
+          idType: 'Aadhaar Card',
+          idNumber: ''
+        });
+        setPhoto(null);
+        refreshLogs();
+      };
+
+      return (
+        <div className="space-y-6 max-w-4xl mx-auto pb-12">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Visitor Entry</h2>
+            <p className="text-slate-500 text-sm mt-0.5">Register checking in gate visitor logs.</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Webcam */}
+            <div className="md:col-span-1 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">Visitor Photograph</h3>
+              <WebcamCapture onCapture={setPhoto} savedImage={photo} />
+              {errors.photo && <p className="text-xs text-red-500 font-semibold text-center">{errors.photo}</p>}
+            </div>
+
+            {/* Fields */}
+            <div className="md:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">Credentials Data</h3>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Name</label>
+                  <input
+                    type="text"
+                    value={formData.visitorName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, visitorName: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    placeholder="John Doe"
+                  />
+                  {errors.visitorName && <p className="text-xs text-red-500 font-medium mt-1">{errors.visitorName}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Mobile</label>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    value={formData.mobile}
+                    onChange={(e) => setFormData(prev => ({ ...prev, mobile: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    placeholder="10-digit number"
+                  />
+                  {errors.mobile && <p className="text-xs text-red-500 font-medium mt-1">{errors.mobile}</p>}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Organization / Address</label>
+                  <input
+                    type="text"
+                    value={formData.address}
+                    onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    placeholder="Address details"
+                  />
+                  {errors.address && <p className="text-xs text-red-500 font-medium mt-1">{errors.address}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Host to Meet</label>
+                  <input
+                    type="text"
+                    value={formData.hostName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, hostName: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    placeholder="Host Name"
+                  />
+                  {errors.hostName && <p className="text-xs text-red-500 font-medium mt-1">{errors.hostName}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Purpose</label>
+                  <select
+                    value={formData.purpose}
+                    onChange={(e) => setFormData(prev => ({ ...prev, purpose: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  >
+                    {['Meeting', 'Interview', 'Delivery', 'Maintenance', 'Other'].map(p => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">ID Type</label>
+                  <select
+                    value={formData.idType}
+                    onChange={(e) => setFormData(prev => ({ ...prev, idType: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none"
+                  >
+                    {['Aadhaar Card', 'Passport', 'Driver\'s License', 'PAN Card', 'Corporate ID'].map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-2">ID Number</label>
+                  <input
+                    type="text"
+                    value={formData.idNumber}
+                    onChange={(e) => setFormData(prev => ({ ...prev, idNumber: e.target.value }))}
+                    className="w-full px-4 py-2.5 bg-slate-5- border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none"
+                    placeholder="Card Number"
+                  />
+                  {errors.idNumber && <p className="text-xs text-red-500 font-medium mt-1">{errors.idNumber}</p>}
+                </div>
+              </div>
+
+              <button type="submit" className="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-lg transition-all text-xs flex items-center justify-center gap-2">
+                <Icon name="check" size={14} />
+                Register Visitor & Print Pass
+              </button>
+            </div>
+          </form>
+
+          {/* Modal popup */}
+          {showModal && registered && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+              <div className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full shadow-2xl p-6 relative flex flex-col items-center">
+                <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+                  <Icon name="power" size={16} />
+                </button>
+                <div className="bg-green-100 text-green-700 p-2 rounded-full mb-3">
+                  <Icon name="check" size={24} />
+                </div>
+                <h3 className="text-base font-black text-slate-800">Pass Registered!</h3>
+                <p className="text-xs text-slate-400 text-center mb-5 mt-1">Token {registered.tokenNo} generated. Sized card preview below.</p>
+                
+                <div className="border border-slate-200 p-2.5 rounded-xl bg-slate-50 mb-6">
+                  <PrintablePass visitor={registered} preview={true} />
+                </div>
+
+                <div className="flex w-full gap-3">
+                  <button onClick={() => window.print()} className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow">
+                    <Icon name="printer" size={14} />
+                    Print pass
+                  </button>
+                  <button onClick={() => setShowModal(false)} className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs">
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Hidden element exclusively targeted for @media print layout sizing */}
+          {registered && (
+            <div className="hidden print:block">
+              <PrintablePass visitor={registered} preview={false} />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // --- VIEW: VISITOR EXIT ---
+    const VisitorExitView = ({ visitors, refreshLogs }) => {
+      const [search, setSearch] = useState('');
+      const [alert, setAlert] = useState('');
+
+      const insideLogs = visitors.filter(v => v.status === 'Inside');
+      
+      const filtered = insideLogs.filter(v => 
+        v.visitorName.toLowerCase().includes(search.toLowerCase()) ||
+        v.tokenNo.toLowerCase().includes(search.toLowerCase())
+      );
+
+      const handleExit = (tokenNo) => {
+        const all = JSON.parse(localStorage.getItem('vms_demo_visitors') || '[]');
+        const idx = all.findIndex(v => v.tokenNo === tokenNo);
+        if (idx !== -1) {
+          all[idx].status = 'Exited';
+          all[idx].exitTime = new Date().toISOString();
+          localStorage.setItem('vms_demo_visitors', JSON.stringify(all));
+          setAlert(`Visitor with Token ${tokenNo} checked out!`);
+          refreshLogs();
+          setTimeout(() => setAlert(''), 3000);
+        }
+      };
+
+      return (
+        <div className="space-y-6 max-w-4xl mx-auto">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Visitor Exit</h2>
+            <p className="text-slate-500 text-sm mt-0.5">Checkout currently logged visitors.</p>
+          </div>
+
+          {alert && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold animate-pulse">
+              {alert}
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Search Occupant</label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                <Icon name="search" size={16} />
+              </span>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search visitor name or token..."
+                className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Occupants inside building ({filtered.length})</h3>
+
+            {filtered.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-400 text-xs">
+                No active occupants matching search keyword.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filtered.map(v => (
+                  <div key={v.tokenNo} className="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 shrink-0">
+                        <img src={v.photoUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-black text-brand-600 bg-brand-50 px-1 py-0.25 rounded">{v.tokenNo}</span>
+                          <span className="text-xs font-bold text-slate-800 truncate block uppercase">{v.visitorName}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">Host: <span className="font-semibold text-slate-600">{v.hostName}</span></p>
+                      </div>
+                    </div>
+
+                    <button onClick={() => handleExit(v.tokenNo)} className="px-3.5 py-2 bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 rounded-xl border border-slate-200 hover:border-red-200 text-xs font-bold transition-all flex items-center gap-1">
+                      <Icon name="exit" size={12} />
+                      Exit
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    // --- VIEW: VISITOR HISTORY ---
+    const VisitorHistoryView = ({ visitors }) => {
+      const [search, setSearch] = useState('');
+      const [dateFilter, setDateFilter] = useState('');
+      const [activePhoto, setActivePhoto] = useState(null);
+
+      const filtered = visitors.filter(v => {
+        const matchSearch = v.visitorName.toLowerCase().includes(search.toLowerCase()) || v.tokenNo.toLowerCase().includes(search.toLowerCase());
+        const matchDate = dateFilter ? v.timestamp.startsWith(dateFilter) : true;
+        return matchSearch && matchDate;
+      });
+
+      const handleExport = () => {
+        const headers = ['Timestamp', 'Token No', 'Name', 'Organization', 'Mobile', 'Purpose', 'Host', 'ID Type', 'ID Number', 'Status', 'Exit Time'];
+        const rows = filtered.map(v => [
+          new Date(v.timestamp).toLocaleString(),
+          v.tokenNo,
+          v.visitorName,
+          v.address,
+          v.mobile,
+          v.purpose,
+          v.hostName,
+          v.idType,
+          v.idNumber,
+          v.status,
+          v.exitTime ? new Date(v.exitTime).toLocaleString() : ''
+        ]);
+
+        const content = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const blob = new Blob([content], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `VMS_Demo_Export.csv`;
+        link.click();
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-black text-slate-900 tracking-tight">Visitor Logs</h2>
+              <p className="text-slate-500 text-sm mt-0.5">Browse history entries and export spreadsheet reports.</p>
+            </div>
+            <button onClick={handleExport} className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow">
+              <Icon name="download" size={14} />
+              Export CSV
+            </button>
+          </div>
+
+          {/* Search bar */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                <Icon name="search" size={16} />
+              </span>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name or token..."
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 focus:border-brand-500 rounded-xl text-xs focus:outline-none"
+              />
+            </div>
+            <div className="relative w-full sm:w-48">
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                    <th className="px-5 py-3">Photo</th>
+                    <th className="px-5 py-3">Token No</th>
+                    <th className="px-5 py-3">Name</th>
+                    <th className="px-5 py-3">Organization</th>
+                    <th className="px-5 py-3">Host Name</th>
+                    <th className="px-5 py-3">Entry Time</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">Exit Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 text-xs">
+                  {filtered.map(v => (
+                    <tr key={v.tokenNo} className="hover:bg-slate-50/50">
+                      <td className="px-5 py-2">
+                        <div onClick={() => setActivePhoto(v.photoUrl)} className="w-9 h-9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer">
+                          <img src={v.photoUrl} alt="V" className="w-full h-full object-cover" />
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 font-bold text-slate-900">{v.tokenNo}</td>
+                      <td className="px-5 py-4 font-semibold text-slate-800 uppercase">{v.visitorName}</td>
+                      <td className="px-5 py-4 text-slate-500">{v.address}</td>
+                      <td className="px-5 py-4 text-slate-800 font-medium">{v.hostName}</td>
+                      <td className="px-5 py-4 text-slate-400">
+                        {new Date(v.timestamp).toLocaleString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                          v.status === 'Inside' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          {v.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-slate-400">
+                        {v.exitTime ? new Date(v.exitTime).toLocaleTimeString() : <span className="text-slate-300 italic">Inside</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Photo Modal */}
+          {activePhoto && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={() => setActivePhoto(null)}>
+              <div className="bg-white border border-slate-200 rounded-2xl max-w-xs w-full overflow-hidden shadow-2xl relative">
+                <img src={activePhoto} alt="Snapshot" className="w-full object-cover" />
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // --- VIEW: SETTINGS ---
+    const SettingsView = () => {
+      return (
+        <div className="space-y-6 max-w-4xl mx-auto">
+          <div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">System Settings</h2>
+            <p className="text-slate-500 text-sm mt-0.5">General system configuration diagnostics.</p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <Icon name="settings" size={16} />
+              Gate Diagnostics
+            </h3>
+            <div className="space-y-3">
+              <div className="flex justify-between p-3 border border-slate-100 rounded-xl text-xs">
+                <span>Application Mode</span>
+                <span className="font-bold text-brand-600">Local Interactive Simulation</span>
+              </div>
+              <div className="flex justify-between p-3 border border-slate-100 rounded-xl text-xs">
+                <span>Database Synced</span>
+                <span className="font-bold text-emerald-600 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Active (localStorage)
+                </span>
+              </div>
+              <div className="flex justify-between p-3 border border-slate-100 rounded-xl text-xs">
+                <span>Identity Card Sizing</span>
+                <span className="font-semibold text-slate-600">85.6mm x 54mm (Standard CR-80)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // Render the React application
+    const rootElement = document.getElementById('root');
+    const root = ReactDOM.createRoot(rootElement);
+    root.render(<MainApp />);
+  </script>
+</body>
+</html>
